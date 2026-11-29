@@ -16,9 +16,7 @@
   --r: 10px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #17141b; --panel: #211d26; --fg: #efecef; --muted: #a49fa8; --line: #35303b; --ok: #6cc596; --bad: #ef6f79; color-scheme: dark; }
-}
+:root[data-tema="escuro"] { --bg: #17141b; --panel: #211d26; --fg: #efecef; --muted: #a49fa8; --line: #35303b; --ok: #6cc596; --bad: #ef6f79; color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-padding-top: env(safe-area-inset-top, 0px); }
@@ -36,6 +34,10 @@ button { font: inherit; }
   background-color: var(--roxo);
   background-image: radial-gradient(120% 90% at 0% 0%, rgba(58,79,85,.95) 0%, rgba(58,79,85,0) 60%), radial-gradient(110% 100% at 100% 100%, rgba(92,58,66,.95) 0%, rgba(92,58,66,0) 60%); }
 .marca { display: flex; align-items: center; gap: 14px; }
+.topo-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tema { display: inline-flex; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; overflow: hidden; }
+.tema button { font-size: 12px; padding: 5px 12px; border: 0; background: transparent; color: rgba(255,255,255,.85); cursor: pointer; }
+.tema button.on { background-color: #fff; color: var(--roxo); font-weight: 500; }
 .marca img { height: 26px; width: auto; display: block; }
 .filete { width: 1.5px; height: 22px; background-color: rgba(255,255,255,.7); }
 .marca p { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
@@ -148,7 +150,7 @@ td.wrap { white-space: normal; min-width: 150px; }
 .min-h { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .min-n { font-family: var(--serif); font-weight: 600; font-size: 24px; font-variant-numeric: tabular-nums; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 11px; white-space: nowrap; color: #a7731f; }
-@media (prefers-color-scheme: dark) { .pill { color: #e0b46a; } }
+:root[data-tema="escuro"] .pill { color: #e0b46a; }
 
 /* edição */
 .btn.primario { background-color: var(--vinho); border-color: var(--vinho); color: #fff; }
@@ -181,10 +183,16 @@ input[type=text], input:not([type]), input[type=date], input[type=number], input
 <body>
 <div class="ag">
   <header class="hero" id="topo">
-    <div class="marca">
-      <img src="logo_igrejaholiness_branco.png" alt="Igreja Holiness">
-      <span class="filete"></span>
-      <p>Pompeia</p>
+    <div class="topo-linha">
+      <div class="marca">
+        <img src="logo_igrejaholiness_branco.png" alt="Igreja Holiness">
+        <span class="filete"></span>
+        <p>Pompeia</p>
+      </div>
+      <div class="tema" role="group" aria-label="Aparência">
+        <button type="button" data-tema="claro" aria-pressed="true" class="on">☀ Light</button>
+        <button type="button" data-tema="escuro" aria-pressed="false">☾ Dark</button>
+      </div>
     </div>
     <h1>Agenda de eventos</h1>
     <p class="lede" id="lede">Carregando a agenda…</p>
@@ -304,7 +312,8 @@ input[type=text], input:not([type]), input[type=date], input[type=number], input
           <select name="repeticao"><option value="Não repete">Não repete</option><option value="Semanal">Toda semana</option></select>
         </label>
         <label class="campo wide" id="box-exc" hidden>Datas em que não acontece (dd/mm/aaaa, separadas por vírgula) <input name="excecoes" placeholder="07/02/2027, 28/02/2027"></label>
-        <label class="campo">Local <input name="local" list="lista-locais" maxlength="120" placeholder="Escolha da lista ou digite um novo local"></label><label class="campo">Ministério responsável * <select name="min1" required></select></label>
+        <label class="campo">Local <input name="local" list="lista-locais" maxlength="120" placeholder="Escolha da lista ou digite um novo local"></label>
+        <label class="campo">Ministério responsável * <select name="min1" required></select></label>
         <label class="campo">Ministério parceiro <select name="min2"></select></label>
         <label class="campo">Custo
           <select name="custo"><option value="Gratuito">Gratuito</option><option value="Pago">Pago</option><option value="A definir">A definir</option></select>
@@ -331,6 +340,13 @@ input[type=text], input:not([type]), input[type=date], input[type=number], input
   <p class="rodape" id="rodape"></p>
 </div>
 
+<script>
+  // Aparência: padrão Light; a escolha fica guardada neste navegador.
+  (function () {
+    var t = 'claro'; try { t = localStorage.getItem('agenda-tema') || 'claro'; } catch (e) {}
+    document.documentElement.setAttribute('data-tema', t);
+  })();
+</script>
 <script src="config.js"></script>
 <script>
 (() => {
@@ -884,6 +900,16 @@ input[type=text], input:not([type]), input[type=date], input[type=number], input
     try { aplicaApi(await api({ acao: 'ministerio', nome })); ev.target.reset(); mostraMsg($('msg-min'), 'Ministério adicionado.', 'ok'); desenhaTudo(); }
     catch (err) { mostraMsg($('msg-min'), err.message, 'erro'); }
   });
+
+  // ---------------- aparência ----------------
+  const aplicaTema = (t) => {
+    document.documentElement.setAttribute('data-tema', t);
+    document.documentElement.style.colorScheme = t === 'escuro' ? 'dark' : 'light';
+    document.querySelectorAll('[data-tema]').forEach((b) => { if (b.tagName === 'BUTTON') { b.classList.toggle('on', b.dataset.tema === t); b.setAttribute('aria-pressed', String(b.dataset.tema === t)); } });
+    try { localStorage.setItem('agenda-tema', t); } catch (e) {}
+  };
+  document.querySelectorAll('button[data-tema]').forEach((b) => b.addEventListener('click', () => aplicaTema(b.dataset.tema)));
+  aplicaTema(document.documentElement.getAttribute('data-tema') || 'claro');
 
   // ---------------- controles ----------------
   $('f-ano').addEventListener('change', (e) => { F.ano = e.target.value; F.calmes = 1; desenhaTudo(); });
