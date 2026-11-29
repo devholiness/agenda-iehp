@@ -150,6 +150,29 @@ td.wrap { white-space: normal; min-width: 150px; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 11px; white-space: nowrap; color: #a7731f; }
 @media (prefers-color-scheme: dark) { .pill { color: #e0b46a; } }
 
+/* edição */
+.btn.primario { background-color: var(--vinho); border-color: var(--vinho); color: #fff; }
+.btn.perigo { color: var(--bad); border-color: var(--bad); }
+.hero .btn.destaque { background-color: #fff; color: var(--roxo); border-color: #fff; font-weight: 500; }
+.edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.2); font-size: 13px; }
+.acoes-linha { display: flex; gap: 6px; }
+.acoes-linha .btn { padding: 3px 10px; font-size: 12px; }
+dialog.dlg { border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); background-color: var(--panel); color: var(--fg); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+dialog.dlg::backdrop { background-color: rgba(23,20,27,.55); }
+.dlg form { padding: 22px; }
+.dlg h3 { font-family: var(--serif); font-size: 24px; font-weight: 600; margin: 0 0 14px; }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.grid-form .wide { grid-column: 1 / -1; }
+input[type=text], input:not([type]), input[type=date], input[type=number], input[type=password] { font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background-color: var(--bg); color: var(--fg); width: 100%; }
+.dlg select { width: 100%; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; align-self: end; padding-bottom: 6px; }
+.check input { width: 16px; height: 16px; accent-color: var(--vinho); }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; align-items: center; }
+.acoes .esp { flex: 1; }
+.msg { margin: 12px 0 0; font-size: 13px; }
+.msg.erro { color: var(--bad); } .msg.ok { color: var(--ok); }
+.min-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.min-add input { max-width: 340px; }
 .estado { padding: 18px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); }
 .rodape { font-size: 12px; color: var(--muted); text-align: center; }
 @media print { .nav, .filtros button, .calbar button { display: none !important; } body { background: #fff; } }
@@ -170,7 +193,13 @@ td.wrap { white-space: normal; min-width: 150px; }
       <button type="button" class="btn" data-ir="visao">Linha do tempo</button>
       <button type="button" class="btn" data-ir="eventos">Lista de eventos</button>
       <button type="button" class="btn" data-ir="ministerios">Ministérios</button>
+      <button type="button" class="btn" id="btn-editar" hidden>Editar agenda</button>
     </nav>
+    <div class="edit-bar" id="edit-bar" hidden>
+      <span>Modo de edição ativo.</span>
+      <button type="button" class="btn destaque" id="btn-novo">+ Novo evento</button>
+      <button type="button" class="btn" id="btn-sair">Sair da edição</button>
+    </div>
     <p class="aviso" id="aviso" hidden></p>
   </header>
 
@@ -237,7 +266,7 @@ td.wrap { white-space: normal; min-width: 150px; }
     <h2>Lista de eventos</h2>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Data</th><th>Evento</th><th>Local</th><th>Ministério</th><th>Custo</th><th>Situação</th></tr></thead>
+        <thead><tr><th>Data</th><th>Evento</th><th>Local</th><th>Ministério</th><th>Custo</th><th>Situação</th><th class="so-edicao" hidden></th></tr></thead>
         <tbody id="tabela"></tbody>
       </table>
     </div>
@@ -247,7 +276,58 @@ td.wrap { white-space: normal; min-width: 150px; }
     <h2>Ministérios</h2>
     <p class="sub">Quem já informou a programação do ano selecionado e quem ainda falta. Os eventos da igreja toda contam para todos os ministérios, porque todos atuam neles.</p>
     <div class="mins" id="mins"></div>
+    <form class="min-add so-edicao" id="form-min" hidden autocomplete="off">
+      <input name="nome" maxlength="80" placeholder="Nome do novo ministério" aria-label="Nome do novo ministério">
+      <button type="submit" class="btn primario">Adicionar ministério</button>
+      <p class="msg" id="msg-min" hidden></p>
+    </form>
   </section>
+
+  <dialog class="dlg" id="dlg-pin">
+    <form id="form-pin" autocomplete="off">
+      <h3>Editar agenda</h3>
+      <label class="campo">PIN de edição <input type="password" name="pin" required autofocus></label>
+      <p class="msg erro" id="msg-pin" hidden></p>
+      <div class="acoes"><button type="submit" class="btn primario">Entrar</button><button type="button" class="btn" data-fechar>Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-evento">
+    <form id="form-evento" autocomplete="off">
+      <h3 id="dlg-titulo">Novo evento</h3>
+      <input type="hidden" name="id">
+      <div class="grid-form">
+        <label class="campo wide">Nome do evento * <input name="titulo" maxlength="120" required></label>
+        <label class="campo">Data de início * <input type="date" name="inicio" min="2027-01-01" max="2099-12-31" required></label>
+        <label class="campo">Data de término <input type="date" name="fim" min="2027-01-01" max="2099-12-31"></label>
+        <label class="campo">Repetição
+          <select name="repeticao"><option value="Não repete">Não repete</option><option value="Semanal">Toda semana</option></select>
+        </label>
+        <label class="campo wide" id="box-exc" hidden>Datas em que não acontece (dd/mm/aaaa, separadas por vírgula) <input name="excecoes" placeholder="07/02/2027, 28/02/2027"></label>
+        <label class="campo">Local <input name="local" list="lista-locais" maxlength="120"></label>
+        <label class="campo">Ministério responsável * <select name="min1" required></select></label>
+        <label class="campo">Ministério parceiro <select name="min2"></select></label>
+        <label class="campo">Custo
+          <select name="custo"><option value="Gratuito">Gratuito</option><option value="Pago">Pago</option><option value="A definir">A definir</option></select>
+        </label>
+        <label class="campo" id="box-valor" hidden>Valor por pessoa (R$) <input type="number" name="valor" min="0" step="0.01" inputmode="decimal"></label>
+        <label class="check" id="box-insc" hidden><input type="checkbox" name="inscricao"> Exige inscrição prévia</label>
+        <label class="campo">Situação
+          <select name="situacao"><option value="Previsto">Previsto</option><option value="Confirmado">Confirmado</option><option value="Cancelado">Cancelado</option></select>
+        </label>
+        <label class="check"><input type="checkbox" name="convive"> Convive com o culto semanal</label>
+        <label class="campo wide">Observações <input name="obs" maxlength="300"></label>
+      </div>
+      <datalist id="lista-locais"></datalist>
+      <p class="msg" id="msg-evento" hidden></p>
+      <div class="acoes">
+        <button type="submit" class="btn primario" id="btn-salvar">Salvar evento</button>
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <span class="esp"></span>
+        <button type="button" class="btn perigo" id="btn-excluir" hidden>Excluir evento</button>
+      </div>
+    </form>
+  </dialog>
 
   <p class="rodape" id="rodape"></p>
 </div>
@@ -256,7 +336,7 @@ td.wrap { white-space: normal; min-width: 150px; }
 <script>
 (() => {
   // ---------------- utilidades ----------------
-  const CFG = Object.assign({ eventosCsv: '', ministeriosCsv: '', anoInicial: 2027 }, window.AGENDA_CONFIG || {});
+  const CFG = Object.assign({ apiUrl: '', eventosCsv: '', ministeriosCsv: '', anoInicial: 2027 }, window.AGENDA_CONFIG || {});
   const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   const MESES_LONGOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -349,6 +429,23 @@ td.wrap { white-space: normal; min-width: 150px; }
     const resp = await fetch(url.startsWith('http') ? `${url}${sep}t=${Date.now()}` : url, { cache: 'no-store' });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return resp.text();
+  };
+
+  // dados vindos do Apps Script
+  const deApi = (a) => {
+    const ev = paraEvento({
+      'evento': a.titulo, 'data de inicio': a.inicio, 'data de termino': a.fim, 'repeticao': a.repeticao,
+      'datas sem o evento': (a.excecoes || []).join(','), 'local': a.local, 'ministerio responsavel': a.min1,
+      'ministerio parceiro': a.min2, 'custo': a.custo, 'valor r': a.valor == null ? '' : String(a.valor).replace('.', ','),
+      'exige inscricao': a.inscricao, 'situacao': a.situacao, 'convive com o culto': a.convive, 'observacoes': a.obs,
+    }, 0);
+    if (!ev) return null;
+    ev.id = a.id; ev.raw = a;
+    return ev;
+  };
+  const aplicaApi = (j) => {
+    EVENTOS = (j.eventos || []).map(deApi).filter(Boolean);
+    MINISTERIOS = (j.ministerios || []).filter(Boolean);
   };
 
   // ---------------- regras da agenda ----------------
@@ -624,7 +721,7 @@ td.wrap { white-space: normal; min-width: 150px; }
 
   const desenhaLista = () => {
     const tb = $('tabela');
-    const linha = (texto) => { const tr = el('tr'); const td = el('td', 'wrap muted', texto); td.colSpan = 6; tr.append(td); tb.replaceChildren(tr); };
+    const linha = (texto) => { const tr = el('tr'); const td = el('td', 'wrap muted', texto); td.colSpan = EDITANDO ? 7 : 6; tr.append(td); tb.replaceChildren(tr); };
     if (!EVENTOS.length) return linha('Nenhum evento na planilha ainda.');
     const lista = filtra(EVENTOS, F).sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
     if (!lista.length) return linha('Nenhum evento com estes filtros.');
@@ -636,6 +733,12 @@ td.wrap { white-space: normal; min-width: 150px; }
       if (semanal(e) && e.excecoes.length) tdT.append(el('span', 'small', `Não acontece em: ${[...e.excecoes].sort().map(dataCurta).join(', ')}`));
       const tdS = el('td'); tdS.append(el('span', e.status === 'Confirmado' ? 'okc' : e.status === 'Cancelado' ? 'badc' : 'muted', e.status));
       tr.append(el('td', null, descricaoData(e)), tdT, el('td', 'wrap', e.local), el('td', 'wrap', e.ministerio), el('td', null, textoCusto(e)), tdS);
+      if (EDITANDO) {
+        const td = el('td'); const box = el('div', 'acoes-linha');
+        const be = el('button', 'btn', 'Editar'); be.type = 'button'; be.addEventListener('click', () => abrirEvento(e));
+        const bx = el('button', 'btn perigo', 'Excluir'); bx.type = 'button'; bx.addEventListener('click', () => excluirEvento(e));
+        box.append(be, bx); td.append(box); tr.append(td);
+      }
       return tr;
     }));
   };
@@ -672,6 +775,117 @@ td.wrap { white-space: normal; min-width: 150px; }
     desenhaResumo(evs, porMin); desenhaCalendario(); desenhaLinhaDoTempo(); desenhaLista(); desenhaMinisterios(porMin);
   };
 
+  // ---------------- edição pela página ----------------
+  let EDITANDO = false, PIN = '';
+  const api = async (corpo) => {
+    const resp = await fetch(CFG.apiUrl, { method: 'POST', body: JSON.stringify({ ...corpo, pin: PIN }) });
+    const j = await resp.json();
+    if (!j.ok) throw new Error(j.erro || 'Não foi possível salvar.');
+    return j;
+  };
+  const mostraMsg = (p, texto, tipo) => { p.textContent = texto; p.className = `msg ${tipo || ''}`; p.hidden = !texto; };
+  const modoEdicao = (on) => {
+    EDITANDO = on;
+    $('btn-editar').hidden = on || !CFG.apiUrl;
+    $('edit-bar').hidden = !on;
+    document.querySelectorAll('.so-edicao').forEach((n) => { n.hidden = !on; });
+    desenhaLista();
+  };
+  document.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  $('btn-editar').addEventListener('click', () => {
+    const salvo = sessionStorage.getItem('agenda-pin');
+    if (salvo) { PIN = salvo; modoEdicao(true); return; }
+    $('form-pin').reset(); $('msg-pin').hidden = true; $('dlg-pin').showModal();
+  });
+  $('form-pin').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    PIN = ev.target.elements.pin.value.trim();
+    try {
+      await api({ acao: 'verificar' });
+      sessionStorage.setItem('agenda-pin', PIN);
+      $('dlg-pin').close(); modoEdicao(true);
+    } catch (err) { PIN = ''; mostraMsg($('msg-pin'), err.message, 'erro'); }
+  });
+  $('btn-sair').addEventListener('click', () => { PIN = ''; sessionStorage.removeItem('agenda-pin'); modoEdicao(false); });
+
+  const fe = $('form-evento');
+  const campo = (n) => fe.elements.namedItem(n);
+  const atualizaCampos = () => {
+    const pago = campo('custo').value === 'Pago';
+    $('box-valor').hidden = !pago; $('box-insc').hidden = !pago;
+    $('box-exc').hidden = campo('repeticao').value !== 'Semanal';
+  };
+  fe.addEventListener('change', atualizaCampos);
+  const preencheListas = () => {
+    const lista = listaMin();
+    const op = (vazio) => [new Option(vazio, ''), ...lista.map((m) => new Option(m, m))];
+    campo('min1').replaceChildren(...op('Selecione…'));
+    campo('min2').replaceChildren(...op('Nenhum'));
+    const locais = [...new Set(EVENTOS.map((e) => e.local).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    $('lista-locais').replaceChildren(...locais.map((l) => new Option(l)));
+  };
+  const abrirEvento = (e) => {
+    fe.reset(); preencheListas(); mostraMsg($('msg-evento'), '');
+    const r = e ? e.raw : null;
+    $('dlg-titulo').textContent = e ? 'Editar evento' : 'Novo evento';
+    $('btn-excluir').hidden = !e;
+    campo('id').value = r ? r.id : '';
+    campo('custo').value = 'A definir'; campo('situacao').value = 'Previsto';
+    if (r) {
+      campo('titulo').value = r.titulo; campo('inicio').value = r.inicio || '';
+      campo('fim').value = r.fim && r.fim !== r.inicio ? r.fim : '';
+      campo('repeticao').value = /semanal/i.test(r.repeticao) ? 'Semanal' : 'Não repete';
+      campo('excecoes').value = (r.excecoes || []).map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`).join(', ');
+      campo('local').value = r.local || '';
+      campo('min1').value = r.min1 || ''; campo('min2').value = r.min2 || '';
+      campo('custo').value = e.cobranca; campo('valor').value = r.valor != null ? r.valor : '';
+      campo('inscricao').checked = e.inscricao; campo('situacao').value = e.status;
+      campo('convive').checked = e.convive; campo('obs').value = r.obs || '';
+    }
+    atualizaCampos();
+    $('dlg-evento').showModal();
+  };
+  const ocupado = (sim) => fe.querySelectorAll('button').forEach((b) => { b.disabled = sim; });
+  fe.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const inicio = campo('inicio').value, fim = campo('fim').value;
+    if (!campo('titulo').value.trim() || !inicio || !campo('min1').value) return mostraMsg($('msg-evento'), 'Preencha o nome, a data de início e o ministério responsável.', 'erro');
+    if (fim && fim < inicio) return mostraMsg($('msg-evento'), 'A data de término está antes da data de início.', 'erro');
+    const semanalSel = campo('repeticao').value === 'Semanal';
+    const evento = {
+      id: campo('id').value, titulo: campo('titulo').value.trim(), inicio, fim: fim || '',
+      repeticao: semanalSel ? 'Semanal' : 'Não repete',
+      excecoes: semanalSel ? campo('excecoes').value.split(/[,;\s]+/).map(data).filter(Boolean) : [],
+      local: campo('local').value.trim(), min1: campo('min1').value, min2: campo('min2').value,
+      custo: campo('custo').value, valor: campo('valor').value, inscricao: campo('inscricao').checked,
+      situacao: campo('situacao').value, convive: campo('convive').checked, obs: campo('obs').value.trim(),
+    };
+    ocupado(true); mostraMsg($('msg-evento'), 'Salvando…');
+    try {
+      aplicaApi(await api({ acao: 'salvar', evento }));
+      $('dlg-evento').close(); desenhaTudo();
+    } catch (err) { mostraMsg($('msg-evento'), err.message, 'erro'); }
+    finally { ocupado(false); }
+  });
+  const excluirEvento = async (e) => {
+    const aviso = semanal(e) ? `Excluir "${e.titulo}"? Ele é semanal: todas as datas serão apagadas. Para tirar só uma data, use Editar e preencha "Datas em que não acontece".` : `Excluir "${e.titulo}" (${descricaoData(e)})? A linha será apagada da planilha.`;
+    if (!confirm(aviso)) return false;
+    try { aplicaApi(await api({ acao: 'excluir', id: e.id })); desenhaTudo(); return true; }
+    catch (err) { alert(err.message); return false; }
+  };
+  $('btn-excluir').addEventListener('click', async () => {
+    const id = campo('id').value; const e = EVENTOS.find((x) => x.id === id);
+    if (e && await excluirEvento(e)) $('dlg-evento').close();
+  });
+  $('btn-novo').addEventListener('click', () => abrirEvento(null));
+  $('form-min').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const nome = ev.target.elements.nome.value.trim(); if (!nome) return;
+    try { aplicaApi(await api({ acao: 'ministerio', nome })); ev.target.reset(); mostraMsg($('msg-min'), 'Ministério adicionado.', 'ok'); desenhaTudo(); }
+    catch (err) { mostraMsg($('msg-min'), err.message, 'erro'); }
+  });
+
   // ---------------- controles ----------------
   $('f-ano').addEventListener('change', (e) => { F.ano = e.target.value; F.calmes = 1; desenhaTudo(); });
   $('f-min').addEventListener('change', (e) => { F.ministerio = e.target.value; desenhaTudo(); });
@@ -687,19 +901,31 @@ td.wrap { white-space: normal; min-width: 150px; }
 
   // ---------------- início ----------------
   (async () => {
-    const usaPlanilha = !!(CFG.eventosCsv && CFG.ministeriosCsv);
+    const usaApi = !!CFG.apiUrl;
+    const usaPlanilha = usaApi || !!(CFG.eventosCsv && CFG.ministeriosCsv);
     try {
-      const [te, tm] = await Promise.all([carregar(usaPlanilha ? CFG.eventosCsv : 'eventos.csv'), carregar(usaPlanilha ? CFG.ministeriosCsv : 'ministerios.csv')]);
-      EVENTOS = objetos(te).map(paraEvento).filter(Boolean);
-      MINISTERIOS = objetos(tm).map((r) => r['ministerio']).filter(Boolean);
+      if (usaApi) {
+        const resp = await fetch(CFG.apiUrl, { cache: 'no-store' });
+        const j = await resp.json();
+        if (!j.ok) throw new Error(j.erro || 'Erro ao ler a planilha.');
+        aplicaApi(j);
+        $('btn-editar').hidden = false;
+        if (sessionStorage.getItem('agenda-pin')) { PIN = sessionStorage.getItem('agenda-pin'); EDITANDO = true; $('edit-bar').hidden = false; $('btn-editar').hidden = true; document.querySelectorAll('.so-edicao').forEach((n) => { n.hidden = false; }); }
+      } else {
+        const [te, tm] = await Promise.all([carregar(usaPlanilha ? CFG.eventosCsv : 'eventos.csv'), carregar(usaPlanilha ? CFG.ministeriosCsv : 'ministerios.csv')]);
+        EVENTOS = objetos(te).map(paraEvento).filter(Boolean);
+        MINISTERIOS = objetos(tm).map((r) => r['ministerio']).filter(Boolean);
+      }
       const agora = new Date();
       $('rodape').textContent = `Agenda lida ${usaPlanilha ? 'da planilha' : 'dos arquivos do site'} em ${agora.toLocaleDateString('pt-BR')} às ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`;
-      if (!usaPlanilha) { const a = $('aviso'); a.hidden = false; a.textContent = 'Mostrando os dados de exemplo do site. Para ler a planilha do Google, preencha os links no arquivo config.js.'; }
+      if (!usaPlanilha) { const a = $('aviso'); a.hidden = false; a.textContent = 'Mostrando os dados de exemplo do site. Para ler e editar a planilha do Google, preencha o apiUrl no arquivo config.js.'; }
       desenhaTudo();
     } catch (err) {
       $('lede').textContent = 'Não foi possível ler a agenda.';
       const a = $('aviso'); a.hidden = false;
-      a.textContent = usaPlanilha
+      a.textContent = usaApi
+        ? 'Confira se o apiUrl no config.js é o endereço do App da Web (termina em /exec) e se a implantação está com acesso para "Qualquer pessoa".'
+        : usaPlanilha
         ? 'Confira se a planilha continua publicada na Web (Arquivo › Compartilhar › Publicar na Web) e se os links no config.js estão certos.'
         : 'Abra o site pelo endereço do GitHub Pages. Aberto direto do computador, o navegador bloqueia a leitura dos arquivos.';
       console.error(err);
